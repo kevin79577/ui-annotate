@@ -1,0 +1,8 @@
+{
+  "name": "ui-annotate-skill",
+  "private": true,
+  "description": "ui-annotate skill 的截圖依賴；由 scripts/setup.cjs --install 安裝",
+  "dependencies": {
+    "puppeteer-core": "^25.18.1"
+  }
+}

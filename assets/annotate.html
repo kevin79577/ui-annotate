@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>UI 標註</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 "Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;display:flex;height:100vh;background:#e9e9ec;color:#222}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+.bar{display:flex;gap:4px;padding:6px 8px;background:#1b1b1f;flex-wrap:wrap;align-items:center}
+.bar.sub{background:#2a2a30;padding:5px 8px}
+.bar button{border:0;padding:5px 12px;border-radius:6px;background:#3a3a42;color:#ddd;cursor:pointer;font:inherit;font-size:13px}
+.bar button.on{background:#d71920;color:#fff}.bar.sub button.on{background:#fff;color:#111}
+.bar button i{font-style:normal;opacity:.7;margin-left:4px}
+.tools{display:flex;gap:6px;align-items:center;padding:6px 12px;background:#fff;border-bottom:1px solid #ddd;font-size:13px}
+.tools .grp{display:flex;border:1px solid #ccc;border-radius:7px;overflow:hidden}
+.tools .grp button{border:0;background:#fff;padding:5px 12px;cursor:pointer;font:inherit}
+.tools .grp button.on{background:#222;color:#fff}
+.tools .grp button+button{border-left:1px solid #ccc}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+#fit{border:1px solid #ccc;border-radius:7px;background:#fff;padding:5px 10px;cursor:pointer;font:inherit;margin-left:10px}#zoom{color:#888;min-width:44px}
+.stage.pan,.stage.pan svg{cursor:grabbing}
+.stage{flex:1;overflow:hidden;position:relative}
+svg{position:absolute;left:0;top:0;transform-origin:0 0;display:block;box-shadow:0 2px 8px #0003;user-select:none;touch-action:none;cursor:crosshair;background:#fff}
+.it{cursor:move}.it .hit{stroke:transparent;fill:none;stroke-width:24}
+.box{stroke-width:4}.sel .box{stroke-dasharray:12 6}
+.handle{fill:#fff;stroke:#0070f3;stroke-width:3}
+.h-nw,.h-se{cursor:nwse-resize}.h-ne,.h-sw{cursor:nesw-resize}.h-p1,.h-p2{cursor:grab}
+.badge text{fill:#fff;font:bold 22px sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+aside{width:390px;background:#fff;display:flex;flex-direction:column;border-left:1px solid #ccc}
+aside h2{margin:0;padding:12px 14px 4px;font-size:16px}
+.tip{color:#888;font-size:12px;padding:0 14px 8px;border-bottom:1px solid #eee}
+.list{flex:1;overflow:auto;padding:8px 14px}
+.item{border:1px solid #ddd;border-left-width:5px;border-radius:8px;padding:8px;margin-bottom:8px}
+.item.sel{box-shadow:0 0 0 2px #0070f3}
+.item .top{display:flex;align-items:center;gap:6px}
+.item b{min-width:28px}.item small{color:#888;flex:1;font-size:11px}
+.item select{font:inherit;font-size:12px;padding:1px 2px}
+.item .link{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:12px;color:#555}.item .link select{flex:1;min-width:0}.item .link button{border:1px solid #ccc;background:#fff;border-radius:5px;cursor:pointer;font:inherit;font-size:12px}
+.item .x{border:0;background:none;color:#999;cursor:pointer;font-size:15px}
+textarea{width:100%;min-height:54px;margin-top:6px;font:inherit;border:1px solid #ccc;border-radius:6px;padding:6px;resize:vertical}
+.foot{padding:10px 14px;border-top:1px solid #eee;display:flex;gap:6px;flex-wrap:wrap}
+.foot button{flex:1;padding:8px;border:0;border-radius:6px;cursor:pointer;background:#eee;font:inherit}
+.foot .pri{background:#d71920;color:#fff}
+#out{width:100%;height:120px;display:none;font:12px monospace}
+.bar .ref{margin-left:auto;background:#2f6f4f;color:#fff}.bar .warn{background:#c77c00;color:#fff}
+.stage.drop{outline:4px dashed #2f9e44;outline-offset:-8px}
+#rmref{display:none}
+.empty{color:#999;text-align:center;margin-top:40px}
+</style></head><body>
+<main>
+  <nav class="bar" id="pages"></nav>
+  <nav class="bar sub" id="states"></nav>
+  <div class="tools">
+    <span>工具</span><div class="grp" id="modes"></div>
+    <span style="margin-left:10px">類別</span><div class="grp" id="cats"></div>
+    <button id="fit" title="回到整張截圖都看得到的大小">⤢ 符合視窗</button><span id="zoom"></span>
+  </div>
+  <div class="stage" id="stage"><svg id="svg"><defs id="defs"></defs><image id="img"/><g id="layer"></g></svg></div>
+</main>
+<aside>
+  <h2 id="title"></h2>
+  <div class="tip">在左邊截圖上拖曳畫框或箭頭，再到這裡寫要怎麼改。重新截圖時標註會保留。參考圖可以按「📎 匯入參考圖」、拖進畫面或 Ctrl+V 貼上。</div>
+  <div class="list" id="list"></div>
+  <div class="foot"><button class="pri" id="copy">📋 複製全部標註</button><button id="clear">清除這張</button><button id="rmref">🗑 移除這張參考圖</button><input type="file" id="pick" accept="image/*" multiple hidden><textarea id="out" readonly></textarea></div>
+</aside>
+<script src="shots/manifest.js"></script>
+<script>
+const M = window.UI_SHOTS || { at: 0, shots: [] }
+// 標註：不要求改動，只是替畫面上的東西取名，讓其他標註的說明可以用 #編號 引用它
+const CATS = { 修改: '#e5484d', 刪除: '#555a64', 新增: '#2f9e44', 標註: '#1c7ed6' }
+const HINTS = { 修改: '這裡要怎麼改？（可不填）', 刪除: '要刪掉什麼？（可不填）', 新增: '這裡要新增什麼？（可不填）', 標註: '' } // 標註只是替畫面上的東西編號，給其他說明用 #N 引用，不用寫說明
+const MODES = { box: '▭ 框', arrow: '➜ 箭頭' }
+// file:// 的網頁在 Chrome 共用同一個 localStorage，所以用檔案路徑區分專案
+const KEY = 'ui-annotate:' + location.pathname
+let data = {}; try { data = JSON.parse(localStorage.getItem(KEY)) || {} } catch {}
+// 每個標註有固定 id，跨頁連結才不會因為刪除後編號遞補而指錯
+const newId = () => Math.random().toString(36).slice(2, 10)
+for (const k in data) for (const a of data[k]) a.id ||= newId()
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)) } catch {} }
+const $ = (id) => document.getElementById(id), svg = $('svg'), NS = 'http://www.w3.org/2000/svg'
+const pageNames = () => [...new Set(M.shots.map((s) => s.page))]
+let shot = M.shots[0], mode = 'box', cat = '修改', sel = -1, drag = null
+const stage = $('stage'), view = { s: 1, x: 0, y: 0 }; let fitScale = 1, pan = null
+function applyView() { svg.style.width = shot.w + 'px'; svg.style.height = shot.h + 'px'; svg.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`; $('zoom').textContent = Math.round(view.s * 100) + '%' }
+// 預設讓整張截圖都看得到：直式（手機）截圖就是以高度為準，橫式以寬度為準
+function fit() { const W = stage.clientWidth - 24, H = stage.clientHeight - 24; fitScale = view.s = Math.min(W / shot.w, H / shot.h); view.x = (stage.clientWidth - shot.w * view.s) / 2; view.y = (stage.clientHeight - shot.h * view.s) / 2; applyView() }
+
+const items = () => (data[shot.id] ||= [])
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.append(e); return e }
+const clamp = (v, max) => Math.round(Math.max(0, Math.min(max, v)))
+const pt = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const r = p.matrixTransform(svg.getScreenCTM().inverse()); return { x: clamp(r.x, shot.w), y: clamp(r.y, shot.h) } }
+// 跨頁連結：用 id 找回目前所在的截圖與編號；找不到代表對方被刪了
+const findId = (id) => { for (const s of M.shots) { const i = (data[s.id] || []).findIndex((a) => a.id === id); if (i >= 0) return { s, i } } }
+const annOf = (id) => { const f = findId(id); return f && data[f.s.id][f.i] }
+// 連結是雙向的：A 對應 B 時，B 也自動對應 A；先拆掉兩邊原本的連結
+function setLink(a, id) {
+  for (const o of [annOf(a.link), annOf(id)]) if (o) { const back = annOf(o.link); if (back && back.link === o.id) delete back.link; delete o.link }
+  delete a.link; if (id) { a.link = id; annOf(id).link = a.id }
+  save(); renderList()
+}
+const linkLabel = (id) => { const f = findId(id); return f ? `「${f.s.page} › ${f.s.state}」#${f.i + 1}` : '（連到的標註已刪除）' }
+const desc = (a) => a.type === 'arrow' ? `箭頭 從 (${a.x1},${a.y1}) → 到 (${a.x2},${a.y2})` : `框 (x:${a.x} y:${a.y} w:${a.w} h:${a.h})`
+
+function renderNav() {
+  $('pages').innerHTML = ''; $('states').innerHTML = ''
+  for (const name of pageNames()) {
+    const n = M.shots.filter((s) => s.page === name).reduce((t, s) => t + (data[s.id]?.length || 0), 0)
+    const b = document.createElement('button'); b.className = name === shot.page ? 'on' : ''
+    b.innerHTML = name + (n ? `<i>(${n})</i>` : ''); b.onclick = () => go(M.shots.find((s) => s.page === name)); $('pages').append(b)
+  }
+  const imp = document.createElement('button'); imp.className = 'ref'; imp.textContent = '📎 匯入參考圖'; imp.onclick = () => $('pick').click(); $('pages').append(imp)
+  const unsaved = refs.filter((r) => !r.saved).length
+  if (unsaved) { const w = document.createElement('button'); w.className = 'warn'; w.textContent = `⚠️ ${unsaved} 張參考圖還沒存到 refs/，點這裡選 .ui-annotate\refs 資料夾`; w.title = '選專案的 .ui-annotate/refs 資料夾，Claude 才讀得到參考圖'; w.onclick = linkDir; $('pages').append(w) }
+  const states = M.shots.filter((s) => s.page === shot.page)
+  $('states').style.display = states.length > 1 ? '' : 'none'
+  for (const s of states) {
+    const b = document.createElement('button'); b.className = s === shot ? 'on' : ''
+    b.innerHTML = s.state + (data[s.id]?.length ? `<i>(${data[s.id].length})</i>` : ''); b.onclick = () => go(s); $('states').append(b)
+  }
+  $('modes').innerHTML = ''; for (const k in MODES) { const b = document.createElement('button'); b.textContent = MODES[k]; b.className = k === mode ? 'on' : ''; b.onclick = () => { mode = k; renderNav() }; $('modes').append(b) }
+  $('cats').innerHTML = ''; for (const k in CATS) { const b = document.createElement('button'); b.innerHTML = `<span class="dot" style="background:${CATS[k]}"></span>${k}`; b.className = k === cat ? 'on' : ''; b.onclick = () => { cat = k; renderNav() }; $('cats').append(b) } // 上方類別只決定下一個框；已畫的框用右側下拉選單改
+}
+
+function renderLayer() {
+  const L = $('layer'); L.innerHTML = ''
+  items().forEach((a, i) => {
+    const c = CATS[a.cat] || CATS.修改, g = el('g', { class: 'it' + (i === sel ? ' sel' : '') }, L)
+    g.dataset.i = i
+    let bx, by
+    if (a.type === 'arrow') {
+      el('line', { x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2, class: 'hit' }, g)
+      el('line', { x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2, stroke: c, 'stroke-width': 5, 'marker-end': `url(#m-${a.cat})` }, g)
+      bx = a.x1; by = a.y1
+      if (i === sel) for (const [h, x, y] of [['p1', a.x1, a.y1], ['p2', a.x2, a.y2]]) el('circle', { cx: x, cy: y, r: 9, class: 'handle h-' + h, 'data-h': h }, g)
+    } else {
+      el('rect', { x: a.x, y: a.y, width: a.w, height: a.h, class: 'box', stroke: c, fill: c + '22' }, g)
+      bx = a.x; by = a.y
+      if (i === sel) for (const [h, x, y] of [['nw', a.x, a.y], ['ne', a.x + a.w, a.y], ['sw', a.x, a.y + a.h], ['se', a.x + a.w, a.y + a.h]]) el('rect', { x: x - 8, y: y - 8, width: 16, height: 16, class: 'handle h-' + h, 'data-h': h }, g)
+    }
+    const b = el('g', { class: 'badge' }, g); el('circle', { cx: bx, cy: by, r: 18, fill: c }, b); el('text', { x: bx, y: by }, b).textContent = i + 1
+  })
+}
+
+function renderList() {
+  const list = $('list'); list.innerHTML = ''
+  if (!items().length) list.innerHTML = '<p class="empty">這張還沒有標註</p>'
+  items().forEach((a, i) => {
+    const d = document.createElement('div'); d.className = 'item' + (i === sel ? ' sel' : ''); d.style.borderLeftColor = CATS[a.cat]
+    d.innerHTML = `<div class="top"><b>#${i + 1}</b><select>${Object.keys(CATS).map((k) => `<option${k === a.cat ? ' selected' : ''}>${k}</option>`).join('')}</select><small></small><button class="x" title="刪除">✕</button></div><textarea></textarea><div class="link">🔗 對應<select></select><button title="跳到對應的標註">前往</button></div>`
+    d.querySelector('small').textContent = desc(a)
+    d.querySelector('select').onchange = (e) => { a.cat = e.target.value; save(); renderAll() }
+    d.querySelector('.x').onclick = () => del(i)
+    const ls = d.querySelector('.link select'), others = M.shots.filter((s) => s !== shot).flatMap((s) => (data[s.id] || []).map((o) => o.id))
+    ls.innerHTML = '<option value="">（不連到其他頁）</option>' + [...new Set([a.link, ...others])].filter(Boolean).map((id) => `<option value="${id}"${id === a.link ? ' selected' : ''}></option>`).join('')
+    for (const o of [...ls.options].slice(1)) o.textContent = linkLabel(o.value)
+    ls.title = '要把東西搬到別頁、或從別頁搬過來時，選另一頁對應的標註'
+    ls.onchange = () => setLink(a, ls.value)
+    const lb = d.querySelector('.link button'); lb.disabled = !a.link
+    lb.onclick = () => { const f = findId(a.link); if (f) { go(f.s); sel = f.i; renderAll(); focusNote(sel) } }
+    const ta = d.querySelector('textarea'); ta.value = a.note || ''; ta.placeholder = HINTS[a.cat] || HINTS.修改; ta.hidden = a.cat === '標註'
+    ta.oninput = () => { a.note = ta.value; save() }
+    ta.onfocus = () => { if (sel !== i) { sel = i; renderLayer(); [...list.children].forEach((x, j) => x.classList.toggle('sel', j === i)) } }
+    list.append(d)
+  })
+}
+
+function renderAll() { renderNav(); renderLayer(); renderList() }
+function go(s) { shot = s; sel = -1; svg.setAttribute('viewBox', `0 0 ${s.w} ${s.h}`); $('img').setAttribute('href', s.ref ? s.file : `${s.file}?t=${M.at}`); $('rmref').style.display = s.ref ? 'block' : 'none'; $('img').setAttribute('width', s.w); $('img').setAttribute('height', s.h); $('title').textContent = `${s.page} › ${s.state}`; renderAll(); fit() } // fit 要在導覽列畫完之後：狀態列顯示與否會改變畫面區塊的高度
+function del(i) {
+  items().splice(i, 1); sel = -1
+  // 後面的標註編號會往前遞補：說明裡的 #編號 跟著改，指到被刪掉的那個改成 #?
+  for (const a of items()) if (a.note) a.note = a.note.replace(/#(\d+)/g, (m, n) => +n === i + 1 ? '#?' : +n > i + 1 ? '#' + (n - 1) : m)
+  save(); renderAll()
+}
+// 正在寫說明時點另一個標註：把它的 #編號 插到游標位置，不切換選取
+const typingIn = () => document.activeElement.tagName === 'TEXTAREA' && document.activeElement.closest('.item') ? document.activeElement : null
+svg.addEventListener('mousedown', (e) => { if (e.button === 0 && typingIn() && e.target.closest('.it')) e.preventDefault() }) // 不讓輸入框失去焦點
+const focusNote = (i) => $('list').children[i]?.querySelector('textarea')?.focus()
+
+svg.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return // 中鍵、右鍵交給外層拖曳畫面
+  const p = pt(e), g = e.target.closest('.it'), h = e.target.dataset.h, ta = typingIn()
+  if (g && ta) {
+    const from = [...$('list').children].indexOf(ta.closest('.item')), to = +g.dataset.i
+    if (to !== from) { ta.setRangeText('#' + (to + 1) + ' ', ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); return }
+    ta.blur() // 點的是自己：離開說明欄，照常拖曳
+  }
+  svg.setPointerCapture(e.pointerId)
+  if (g) {
+    sel = +g.dataset.i
+    drag = { kind: h ? 'resize' : 'move', h, start: p, orig: { ...items()[sel] } }
+    renderLayer(); renderList()
+  } else {
+    const a = mode === 'arrow' ? { type: 'arrow', x1: p.x, y1: p.y, x2: p.x, y2: p.y, cat, note: '', id: newId() } : { type: 'box', x: p.x, y: p.y, w: 0, h: 0, cat, note: '', id: newId() }
+    items().push(a); sel = items().length - 1
+    drag = { kind: 'create', start: p, orig: { ...a } }
+    renderLayer()
+  }
+})
+svg.addEventListener('pointermove', (e) => {
+  if (!drag) return
+  const p = pt(e), a = items()[sel], o = drag.orig, dx = p.x - drag.start.x, dy = p.y - drag.start.y
+  if (drag.kind === 'create') {
+    if (a.type === 'arrow') Object.assign(a, { x2: p.x, y2: p.y })
+    else Object.assign(a, { x: Math.min(o.x, p.x), y: Math.min(o.y, p.y), w: Math.abs(p.x - o.x), h: Math.abs(p.y - o.y) })
+  } else if (drag.kind === 'move') {
+    if (a.type === 'arrow') Object.assign(a, { x1: clamp(o.x1 + dx, shot.w), y1: clamp(o.y1 + dy, shot.h), x2: clamp(o.x2 + dx, shot.w), y2: clamp(o.y2 + dy, shot.h) })
+    else Object.assign(a, { x: clamp(o.x + dx, shot.w - o.w), y: clamp(o.y + dy, shot.h - o.h) })
+  } else if (a.type === 'arrow') {
+    if (drag.h === 'p1') Object.assign(a, { x1: p.x, y1: p.y }); else Object.assign(a, { x2: p.x, y2: p.y })
+  } else {
+    // 拖的那個角跟著滑鼠，對角固定
+    const fx = drag.h.includes('w') ? o.x + o.w : o.x, fy = drag.h.includes('n') ? o.y + o.h : o.y
+    Object.assign(a, { x: Math.min(fx, p.x), y: Math.min(fy, p.y), w: Math.abs(p.x - fx), h: Math.abs(p.y - fy) })
+  }
+  renderLayer()
+  const small = $('list').children[sel]?.querySelector('small'); if (small) small.textContent = desc(a)
+})
+svg.addEventListener('pointerup', () => {
+  if (!drag) return
+  const a = items()[sel], created = drag.kind === 'create'
+  drag = null
+  const tiny = a.type === 'arrow' ? Math.hypot(a.x2 - a.x1, a.y2 - a.y1) < 12 : a.w < 8 || a.h < 8
+  if (created && tiny) { items().splice(sel, 1); sel = -1 } // 只是點一下，不算新增
+  save(); renderAll(); if (created && !tiny && a.cat !== '標註') focusNote(sel)
+})
+stage.addEventListener('wheel', (e) => {
+  e.preventDefault()
+  const r = stage.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top
+  const s = Math.max(fitScale * .5, Math.min(8, view.s * Math.exp(-Math.max(-150, Math.min(150, e.deltaY)) * .002)))
+  // 游標指著的那一點留在原地
+  view.x = mx - (mx - view.x) * s / view.s; view.y = my - (my - view.y) * s / view.s; view.s = s; applyView()
+}, { passive: false })
+stage.addEventListener('pointerdown', (e) => { if (e.button !== 1 && e.button !== 2) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); stage.classList.add('pan'); pan = { x: e.clientX - view.x, y: e.clientY - view.y } })
+stage.addEventListener('pointermove', (e) => { if (!pan) return; view.x = e.clientX - pan.x; view.y = e.clientY - pan.y; applyView() })
+for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, () => { pan = null; stage.classList.remove('pan') })
+stage.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault() }) // 不要出現瀏覽器的中鍵自動捲動
+stage.addEventListener('contextmenu', (e) => e.preventDefault())
+$('fit').onclick = fit; addEventListener('resize', fit)
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && typingIn()) { document.activeElement.blur(); return }
+  if (document.activeElement.tagName === 'TEXTAREA') return
+  if ((e.key === 'Delete' || e.key === 'Backspace') && sel >= 0) del(sel)
+  if (e.key === 'Escape') { sel = -1; renderLayer(); renderList() }
+})
+$('clear').onclick = () => { if (items().length && confirm('清除這張截圖的所有標註？')) { data[shot.id] = []; sel = -1; save(); renderAll() } }
+$('copy').onclick = async () => {
+  const lines = [`UI 修改標註（座標以截圖像素為準，截圖 ${M.shots.find((s) => !s.ref)?.w}×${M.shots.find((s) => !s.ref)?.h}；參考圖以各自原始像素為準）`]
+  for (const s of M.shots) {
+    const its = data[s.id] || []; if (!its.length) continue
+    lines.push('', s.ref ? `## ${s.page} › ${s.state}（.ui-annotate/refs/${s.state}${s.saved ? '' : '，⚠️ 還沒存到資料夾，請另外把這張圖貼給 Claude'}）` : `## ${s.page} › ${s.state}（${s.id}）`)
+    its.forEach((a, i) => lines.push(`#${i + 1} [${a.cat}] ${desc(a)}${a.note ? '：' + a.note : a.cat === '標註' ? '' : '：（未填）'}${a.link ? `　🔗 對應 ${linkLabel(a.link)}` : ''}`))
+  }
+  const txt = lines.join('\n'), o = $('out'); o.value = txt; o.style.display = 'block'; o.select()
+  try { await navigator.clipboard.writeText(txt); $('copy').textContent = '✅ 已複製' } catch { document.execCommand('copy'); $('copy').textContent = '✅ 已複製（若沒有，請手動複製下方文字）' }
+  setTimeout(() => $('copy').textContent = '📋 複製全部標註', 2000)
+}
+
+for (const k in CATS) { const m = el('marker', { id: 'm-' + k, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 5, markerHeight: 5, orient: 'auto-start-reverse' }, $('defs')); el('path', { d: 'M0 0L10 5L0 10z', fill: CATS[k] }, m) }
+// ---- 參考圖：圖檔存在瀏覽器（IndexedDB）供顯示，同時寫進 .ui-annotate/refs/ 讓 Claude 讀得到 ----
+const REF_PAGE = '📎 參考圖'
+let refs = []
+const idb = (mode, fn) => new Promise((ok, no) => { const r = indexedDB.open('ui-annotate', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => no(r.error); r.onsuccess = () => { const tx = r.result.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => ok(q.result); tx.onerror = () => no(tx.error) } })
+const saveRefs = () => idb('readwrite', (st) => st.put(refs, KEY + ':refs'))
+function syncRefShots() {
+  for (const s of M.shots.filter((s) => s.ref)) URL.revokeObjectURL(s.file)
+  M.shots = M.shots.filter((s) => !s.ref).concat(refs.map((r) => ({ id: 'ref:' + r.name, page: REF_PAGE, state: r.name, file: URL.createObjectURL(r.blob), w: r.w, h: r.h, ref: true, saved: r.saved })))
+}
+// 已經授權過的資料夾才直接寫；沒授權就等使用者按「選資料夾」（瀏覽器規定要點擊才能跳授權）
+async function writeUnsaved(dir) {
+  for (const r of refs.filter((r) => !r.saved)) try { const w = await (await dir.getFileHandle(r.name, { create: true })).createWritable(); await w.write(r.blob); await w.close(); r.saved = true } catch (e) { console.warn('參考圖寫入失敗', r.name, e) }
+  await saveRefs()
+}
+async function grantedDir() { const d = await idb('readonly', (st) => st.get(KEY + ':dir')); return d && (await d.queryPermission({ mode: 'readwrite' })) === 'granted' ? d : null }
+async function linkDir() {
+  if (!window.showDirectoryPicker) return alert('這個瀏覽器不能寫入資料夾，請改用 Chrome 或 Edge，或把參考圖直接貼給 Claude。')
+  // 授權視窗和選資料夾視窗都要「剛點擊」才能開，一次點擊只開一個：之前選過就只要授權，被拒絕就忘掉，下次點改成重選
+  let d = await idb('readonly', (st) => st.get(KEY + ':dir'))
+  if (d && (await d.requestPermission({ mode: 'readwrite' })) !== 'granted') { await idb('readwrite', (st) => st.delete(KEY + ':dir')); return }
+  if (!d) {
+    try { d = await showDirectoryPicker({ id: 'ui-annotate-refs', mode: 'readwrite' }) } catch { return }
+    if (d.name !== 'refs' && !confirm(`你選的資料夾叫「${d.name}」，不是 refs。確定要存在這裡？（Claude 會去 .ui-annotate/refs 找圖）`)) return
+    await idb('readwrite', (st) => st.put(d, KEY + ':dir'))
+  }
+  await writeUnsaved(d); syncRefShots(); go(M.shots.find((s) => s.id === shot.id) || shot)
+}
+const safeName = (n) => n.replace(/[\/:*?"<>|\s]+/g, '-')
+async function importRefs(files) {
+  files = [...files].filter((f) => f.type.startsWith('image/')); if (!files.length) return
+  let last
+  for (const f of files) {
+    let name = safeName(f.name && f.name !== 'image.png' ? f.name : `貼上-${new Date().toISOString().slice(0, 19).replace(/\D/g, '')}.png`), n = 1
+    const [base, ext] = name.includes('.') ? [name.slice(0, name.lastIndexOf('.')), name.slice(name.lastIndexOf('.'))] : [name, '.png']
+    while (refs.some((r) => r.name === name)) name = `${base}-${++n}${ext}`
+    const bmp = await createImageBitmap(f)
+    refs.push(last = { name, blob: f, w: bmp.width, h: bmp.height, saved: false })
+  }
+  const d = await grantedDir().catch(() => null)
+  if (d) await writeUnsaved(d); else await saveRefs()
+  syncRefShots(); go(M.shots.find((s) => s.id === 'ref:' + last.name))
+}
+$('pick').onchange = (e) => { importRefs(e.target.files); e.target.value = '' }
+addEventListener('paste', (e) => { if (e.clipboardData?.files.length) { e.preventDefault(); importRefs(e.clipboardData.files) } })
+stage.addEventListener('dragover', (e) => { e.preventDefault(); stage.classList.add('drop') })
+stage.addEventListener('dragleave', () => stage.classList.remove('drop'))
+stage.addEventListener('drop', (e) => { e.preventDefault(); stage.classList.remove('drop'); importRefs(e.dataTransfer.files) })
+$('rmref').onclick = async () => {
+  if (!shot.ref || !confirm(`從工具移除參考圖「${shot.state}」和它的標註？（refs 資料夾裡的檔案不會刪）`)) return
+  refs = refs.filter((r) => 'ref:' + r.name !== shot.id); delete data[shot.id]; save(); await saveRefs(); syncRefShots(); go(M.shots[0])
+}
+
+idb('readonly', (st) => st.get(KEY + ':refs')).catch(() => null).then((r) => {
+  refs = r || []; syncRefShots(); shot = M.shots[0]
+  if (shot) go(shot); else { $('pages').innerHTML = '<button class="ref" onclick="pick.click()">📎 匯入參考圖</button>'; $('title').textContent = '還沒有截圖：請先執行截圖腳本，或匯入參考圖' }
+})
+</script></body></html>
