@@ -108,7 +108,7 @@ function renderNav() {
   }
   const imp = document.createElement('button'); imp.className = 'ref'; imp.textContent = '📎 匯入參考圖'; imp.onclick = () => $('pick').click(); $('pages').append(imp)
   const unsaved = refs.filter((r) => !r.saved).length
-  if (unsaved) { const w = document.createElement('button'); w.className = 'warn'; w.textContent = `⚠️ ${unsaved} 張參考圖還沒存到 refs/，點這裡選 .ui-annotate\refs 資料夾`; w.title = '選專案的 .ui-annotate/refs 資料夾，Claude 才讀得到參考圖'; w.onclick = linkDir; $('pages').append(w) }
+  if (unsaved) { const w = document.createElement('button'); w.className = 'warn'; w.textContent = `⚠️ ${unsaved} 張參考圖還沒存到 refs/，點這裡選 .ui-annotate\refs 資料夾`; w.title = '選專案的 .ui-annotate/refs 資料夾，AI 才讀得到參考圖'; w.onclick = linkDir; $('pages').append(w) }
   const states = M.shots.filter((s) => s.page === shot.page)
   $('states').style.display = states.length > 1 ? '' : 'none'
   for (const s of states) {
@@ -246,7 +246,7 @@ $('copy').onclick = async () => {
   const lines = [`UI 修改標註（座標以截圖像素為準，截圖 ${M.shots.find((s) => !s.ref)?.w}×${M.shots.find((s) => !s.ref)?.h}；參考圖以各自原始像素為準）`]
   for (const s of M.shots) {
     const its = data[s.id] || []; if (!its.length) continue
-    lines.push('', s.ref ? `## ${s.page} › ${s.state}（.ui-annotate/refs/${s.state}${s.saved ? '' : '，⚠️ 還沒存到資料夾，請另外把這張圖貼給 Claude'}）` : `## ${s.page} › ${s.state}（${s.id}）`)
+    lines.push('', s.ref ? `## ${s.page} › ${s.state}（.ui-annotate/refs/${s.state}${s.saved ? '' : '，⚠️ 還沒存到資料夾，請另外把這張圖貼給 AI'}）` : `## ${s.page} › ${s.state}（${s.id}）`)
     its.forEach((a, i) => lines.push(`#${i + 1} [${a.cat}] ${desc(a)}${a.note ? '：' + a.note : a.cat === '標註' ? '' : '：（未填）'}${a.link ? `　🔗 對應 ${linkLabel(a.link)}` : ''}`))
   }
   const txt = lines.join('\n'), o = $('out'); o.value = txt; o.style.display = 'block'; o.select()
@@ -255,7 +255,7 @@ $('copy').onclick = async () => {
 }
 
 for (const k in CATS) { const m = el('marker', { id: 'm-' + k, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 5, markerHeight: 5, orient: 'auto-start-reverse' }, $('defs')); el('path', { d: 'M0 0L10 5L0 10z', fill: CATS[k] }, m) }
-// ---- 參考圖：圖檔存在瀏覽器（IndexedDB）供顯示，同時寫進 .ui-annotate/refs/ 讓 Claude 讀得到 ----
+// ---- 參考圖：圖檔存在瀏覽器（IndexedDB）供顯示，同時寫進 .ui-annotate/refs/ 讓 AI 讀得到 ----
 const REF_PAGE = '📎 參考圖'
 let refs = []
 const idb = (mode, fn) => new Promise((ok, no) => { const r = indexedDB.open('ui-annotate', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = () => no(r.error); r.onsuccess = () => { const tx = r.result.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => ok(q.result); tx.onerror = () => no(tx.error) } })
@@ -271,13 +271,13 @@ async function writeUnsaved(dir) {
 }
 async function grantedDir() { const d = await idb('readonly', (st) => st.get(KEY + ':dir')); return d && (await d.queryPermission({ mode: 'readwrite' })) === 'granted' ? d : null }
 async function linkDir() {
-  if (!window.showDirectoryPicker) return alert('這個瀏覽器不能寫入資料夾，請改用 Chrome 或 Edge，或把參考圖直接貼給 Claude。')
+  if (!window.showDirectoryPicker) return alert('這個瀏覽器不能寫入資料夾，請改用 Chrome 或 Edge，或把參考圖直接貼給 AI。')
   // 授權視窗和選資料夾視窗都要「剛點擊」才能開，一次點擊只開一個：之前選過就只要授權，被拒絕就忘掉，下次點改成重選
   let d = await idb('readonly', (st) => st.get(KEY + ':dir'))
   if (d && (await d.requestPermission({ mode: 'readwrite' })) !== 'granted') { await idb('readwrite', (st) => st.delete(KEY + ':dir')); return }
   if (!d) {
     try { d = await showDirectoryPicker({ id: 'ui-annotate-refs', mode: 'readwrite' }) } catch { return }
-    if (d.name !== 'refs' && !confirm(`你選的資料夾叫「${d.name}」，不是 refs。確定要存在這裡？（Claude 會去 .ui-annotate/refs 找圖）`)) return
+    if (d.name !== 'refs' && !confirm(`你選的資料夾叫「${d.name}」，不是 refs。確定要存在這裡？（AI 會去 .ui-annotate/refs 找圖）`)) return
     await idb('readwrite', (st) => st.put(d, KEY + ':dir'))
   }
   await writeUnsaved(d); syncRefShots(); go(M.shots.find((s) => s.id === shot.id) || shot)

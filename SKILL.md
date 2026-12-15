@@ -5,6 +5,8 @@ description: 把正在跑的網頁（dev server）逐頁截圖，做成可以在
 
 # UI 標註
 
+> `<SKILL_DIR>` = 這份 SKILL.md 所在的資料夾（例如 Claude Code 是 `~/.claude/skills/ui-annotate`）。執行指令時換成實際路徑。
+
 讓使用者在真實截圖上標出要改的地方，比用文字描述 UI 精準。檔案都放在專案的 `.ui-annotate/`（不進 git）。
 
 ```
@@ -23,10 +25,10 @@ description: 把正在跑的網頁（dev server）逐頁截圖，做成可以在
 
 0. **環境檢查**（每台電腦第一次用都要做）：
    ```bash
-   node ~/.claude/skills/ui-annotate/scripts/setup.cjs
+   node <SKILL_DIR>/scripts/setup.cjs
    ```
    - 結束碼：0 齊全；3 沒 `puppeteer-core`；4 沒 Chrome；7 Node 低於 18；8 安裝失敗
-   - **3**：先問使用者，同意後執行 `node ~/.claude/skills/ui-annotate/scripts/setup.cjs --install`（照 skill 的 `package.json` 裝進 skill 資料夾，不會裝進專案）
+   - **3**：先問使用者，同意後執行 `node <SKILL_DIR>/scripts/setup.cjs --install`（照 skill 的 `package.json` 裝進 skill 資料夾，不會裝進專案）
    - **4**：請使用者裝 Chrome，或之後在 `config.json` 填 `chrome` 路徑（Edge 也可以）
    - **7**：請使用者更新 Node，不要自己裝
 1. **偵測**：讀程式碼找出
@@ -38,7 +40,7 @@ description: 把正在跑的網頁（dev server）逐頁截圖，做成可以在
 2. **給使用者確認**：用表格列出網址、登入帳號、頁面清單（含狀態），問要不要增減。**確認後**才寫 `config.json`。
 3. **建資料夾＋gitignore**：
    ```bash
-   node ~/.claude/skills/ui-annotate/scripts/setup.cjs "<專案根目錄>/.ui-annotate"
+   node <SKILL_DIR>/scripts/setup.cjs "<專案根目錄>/.ui-annotate"
    ```
    會再檢查一次環境（這次連 `puppeteerFrom`、`chrome` 設定一起看），建好 `shots/`、`refs/`，並在 git repo 的 `.gitignore` 加上 `.ui-annotate/`（已經有就不動）。
 4. 進入 B。
@@ -48,7 +50,7 @@ description: 把正在跑的網頁（dev server）逐頁截圖，做成可以在
 1. 確認 dev server 有在跑（`curl -s -o /dev/null -w "%{http_code}" <baseUrl>`）。**沒在跑就問使用者**要不要幫忙開，不要自己開。也要確認它連的後端跟設定檔的帳號對得上（例如試打一次登入 API）。
 2. 執行：
    ```bash
-   node ~/.claude/skills/ui-annotate/scripts/shoot.cjs "<專案根目錄>/.ui-annotate"
+   node <SKILL_DIR>/scripts/shoot.cjs "<專案根目錄>/.ui-annotate"
    ```
    - 結束碼：0 全部成功；1 部分失敗（會列出哪幾張）；2 沒設定檔；3 沒 puppeteer-core；4 沒 Chrome；5 連不到網址；6 登入失敗
    - 3 或 4：回到 A 的第 0 步跑 `setup.cjs`（缺 `puppeteer-core` 要**先問使用者**再加 `--install`）
@@ -65,7 +67,7 @@ description: 把正在跑的網頁（dev server）逐頁截圖，做成可以在
 ```
 UI 修改標註（座標以截圖像素為準，截圖 1920×1080）
 
-## 即時戰情 › 預設（live__default）
+## 儀表板 › 預設（dashboard__default）
 #1 [刪除] 框 (x:1710 y:82 w:187 h:56)：拿掉這個按鈕
 #2 [修改] 箭頭 從 (300,120) → 到 (900,120)：這塊移到右邊
 ```
@@ -84,8 +86,8 @@ UI 修改標註（座標以截圖像素為準，截圖 1920×1080）
 ```json
 {
   "baseUrl": "http://localhost:5173",
-  "devCommand": "cd platform/web && npm run dev",
-  "puppeteerFrom": "platform/web",
+  "devCommand": "cd web && npm run dev",
+  "puppeteerFrom": "web",
   "viewport": { "width": 1920, "height": 1080 },
   "login": {
     "path": "/",
@@ -99,8 +101,8 @@ UI 修改標註（座標以截圖像素為準，截圖 1920×1080）
   },
   "pages": [
     { "key": "login", "name": "登入", "path": "/", "public": true },
-    { "key": "live", "name": "即時戰情", "path": "/#/live", "wait": 5000,
-      "states": [{ "key": "big", "name": "單路放大", "steps": [{ "click": ".feed" }] }] }
+    { "key": "dashboard", "name": "儀表板", "path": "/#/dashboard", "wait": 5000,
+      "states": [{ "key": "modal", "name": "新增視窗", "steps": [{ "click": ".btn-add" }] }] }
   ]
 }
 ```
@@ -124,14 +126,14 @@ UI 修改標註（座標以截圖像素為準，截圖 1920×1080）
 
 | 動作 | 範例 |
 |---|---|
-| 點擊選擇器 | `{ "click": ".feed" }` |
-| 點擊文字 | `{ "clickText": "衛星" }`，可加 `"in": ".map-mode button"` 限定範圍 |
+| 點擊選擇器 | `{ "click": ".btn-add" }` |
+| 點擊文字 | `{ "clickText": "設定" }`，可加 `"in": ".tabs button"` 限定範圍 |
 | 輸入文字 | `{ "type": "input[name=q]", "text": "abc" }` |
 | 按鍵 | `{ "press": "Enter" }` |
 | 等待 | `{ "wait": 1000 }` |
-| 換網址 | `{ "goto": "/#/fleet" }` |
+| 換網址 | `{ "goto": "/#/settings" }` |
 
-使用者用講的要加狀態（例如「機台頁加一個打開新增視窗的狀態」）時，讀程式碼找出選擇器，寫進 `states` 後重新截圖。
+使用者用講的要加狀態（例如「使用者頁加一個打開新增視窗的狀態」）時，讀程式碼找出選擇器，寫進 `states` 後重新截圖。
 
 ## 工具操作（回覆使用者時說明）
 
@@ -144,8 +146,7 @@ UI 修改標註（座標以截圖像素為準，截圖 1920×1080）
 - 複製時若有「修改／新增」沒寫說明，會先詢問
 - 框：拖框身移動、拖四個角調整大小；箭頭：拖兩端調整、拖線身移動
 - 右側寫備註；✕ 或 `Delete` 刪除；`Esc` 取消選取
-- 參考圖：按「📎 匯入參考圖」、拖進畫面或 `Ctrl+V` 貼上，會出現在「📎 參考圖」頁，也能畫框、用「🔗 對應」連到網站截圖。第一次要按橘色的「⚠️ … 點這裡選資料夾」，選 `.ui-annotate
-efs`，圖才會存成檔案讓 Claude 讀得到（之後自動存）
+- 參考圖：按「📎 匯入參考圖」、拖進畫面或 `Ctrl+V` 貼上，會出現在「📎 參考圖」頁，也能畫框、用「🔗 對應」連到網站截圖。第一次要按橘色的「⚠️ … 點這裡選資料夾」，選 `.ui-annotate/refs`，圖才會存成檔案讓 AI 讀得到（之後自動存）
 - 跨頁搬移：兩頁各畫一個標註（來源頁「刪除」、目標頁「新增」），在任一邊的「🔗 對應」選另一邊，兩邊會自動互相連結；「前往」跳到對應的標註
 - 標註自動存在瀏覽器裡
 
