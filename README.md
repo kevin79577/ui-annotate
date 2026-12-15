@@ -1,5 +1,7 @@
 # ui-annotate
 
+**English** | [繁體中文](README.zh-TW.md)
+
 An **agent skill** for visual UI feedback. The agent screenshots every page/state of a running web app, opens a local annotation tool in the browser, and the human draws boxes and arrows on the real screenshots (modify / delete / add / label) with notes. The human copies the annotations back as plain text, and the agent edits the UI to match.
 
 Boxes on a real screenshot are far more precise than describing UI in words.
